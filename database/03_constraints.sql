@@ -1,0 +1,3 @@
+-- All table-level constraints (PK, FK, UNIQUE, CHECK) are defined inline
+-- within CREATE TABLE statements - see 02_ddl.sql.
+-- This file is kept for repo-structure completeness per project convention.
