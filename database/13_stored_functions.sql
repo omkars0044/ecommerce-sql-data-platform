@@ -1,0 +1,4 @@
+-- No custom stored functions were implemented in this project.
+-- Business logic requiring computed reusable values was handled via
+-- stored procedures (sp_place_order) and views (vw_low_stock_alert) instead.
+-- This file is kept for repo-structure completeness per project convention.
