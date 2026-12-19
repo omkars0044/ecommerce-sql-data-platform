@@ -7,7 +7,7 @@ The diagrams reflect table names and foreign-key relationships in the SQL script
 ```mermaid
 erDiagram
     CUSTOMER ||--o{ ORDER : places
-    ORDER ||--|{ ORDER_ITEMS : contains
+    ORDER ||--o{ ORDER_ITEMS : contains
     PRODUCT ||--o{ ORDER_ITEMS : appears_in
     CATEGORY ||--o{ PRODUCT : contains
     CATEGORY ||--o{ CATEGORY : parent_of
