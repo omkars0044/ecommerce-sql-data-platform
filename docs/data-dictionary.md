@@ -100,7 +100,9 @@
 | Year | INT | Calendar year |
 | Month | INT | Month number |
 | Month_name | VARCHAR | Month name |
+| Quarter | INT | Calendar quarter |
 | Day | INT | Day of month |
+| Day_of_week | VARCHAR(15) | Calendar day name |
 
 ### dim_product
 
@@ -113,7 +115,6 @@
 | Brand | VARCHAR | Product brand |
 | Category_name | VARCHAR | Flattened category name |
 | Price | DECIMAL(10,2) | Current product price |
-| Status | VARCHAR | Product status |
 
 ### dim_customer
 
@@ -124,6 +125,7 @@
 | First_name | VARCHAR | Customer first name |
 | Last_name | VARCHAR | Customer last name |
 | Email | VARCHAR | Customer email |
+| Registration_date | DATE | Date customer registered |
 | Account_status | VARCHAR | Customer account status |
 
 ### dim_warehouse
@@ -134,7 +136,6 @@
 | Warehouse_ID | INT | OLTP warehouse identifier |
 | Warehouse_name | VARCHAR | Warehouse name |
 | Location | VARCHAR | Warehouse location |
-| Status | VARCHAR | Warehouse status |
 
 ### fact_sales
 
@@ -142,8 +143,8 @@
 
 | Column | Data Type | Description |
 |---|---|---|
-| Sales_key | INT | Surrogate fact key |
-| Date_key | INT | References dim_date |
+| Sale_ID | INT | Surrogate fact key |
+| Date_ID | INT | References dim_date |
 | Product_key | INT | References dim_product |
 | Customer_key | INT | References dim_customer |
 | Warehouse_key | INT | References dim_warehouse |

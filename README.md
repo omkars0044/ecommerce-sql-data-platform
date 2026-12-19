@@ -1,98 +1,88 @@
-﻿# E-Commerce Order Management & Business Analytics Data Platform
+# E-commerce SQL Data Platform
 
-A portfolio-grade relational database project combining a transactional (OLTP) order management system with an analytical (OLAP) star schema for business reporting.
+A MySQL 8 project with a normalized order-management schema (OLTP), a separate sales star schema (OLAP), and SQL examples for operational workflows and business reporting.
 
-## Business Problem
+## Problem
 
-Built around three real user stories:
+Order entry and inventory updates need relational integrity, while managers need queries that aggregate revenue and sales across customers, products, warehouses, and dates. The project keeps those workloads in separate schemas so their design goals are explicit.
 
-- **Customer:** wants to place and track orders so purchase status is clear.
-- **Warehouse staff:** wants to view/update inventory so stock stays accurate and out-of-stock situations are caught early.
-- **Sales manager:** wants sales analysis by product, category, and time period to understand business performance.
+## Implemented components
+
+- **OLTP:** Category, Warehouse, Customer, Product, Inventory, Order, Order_Items, and Inventory_Log tables.
+- **OLAP:** `dim_date`, `dim_product`, `dim_customer`, `dim_warehouse`, and `fact_sales`.
+- **Database objects:** constraints, a low-stock view, an order-placement stored procedure, an inventory audit trigger, and a scheduled cleanup event.
+- **Analytics:** example sales, customer, product, and inventory queries.
+- **Learning examples:** DDL/DML, joins, subqueries, CTEs, window functions, views, procedures, functions, triggers, events, and access control.
 
 ## Architecture
 
-The platform is split into two layers:
-
-- **OLTP layer** — normalized transactional schema handling orders, inventory, and customers in real time.
-- **OLAP layer** — a Star Schema (`dim_date`, `dim_product`, `dim_customer`, `dim_warehouse`, `fact_sales`) built for fast, denormalized business reporting.
-
-See `docs/architecture.md` for full architecture documentation and `docs/er-diagram.md` for the entity-relationship diagram.
-
-## Database Schema
-
-**Engine:** MySQL 8.0.46
-
-### OLTP Tables
-- `Category` (self-referencing hierarchy)
-- `Warehouse`
-- `Customer`
-- `Product`
-- `Inventory` (resolves Product <-> Warehouse many-to-many)
-- `Order`
-- `Order_Items` (resolves Order <-> Product many-to-many)
-- `Inventory_Log` (audit table)
-
-### OLAP Star Schema
-- `dim_date`, `dim_product`, `dim_customer`, `dim_warehouse`
-- `fact_sales` — grain: one product, within one order, sold on one date, attributed to one warehouse
-
-Full column-level detail is in `docs/data-dictionary.md`. Normalization/BCNF analysis is in `docs/normalization.md`.
-
-## SQL Concepts Demonstrated
-
-- DDL, DML, constraints (PK/FK, unique, check constraints)
-- Joins across multiple tables
-- Subqueries (including correlated subqueries)
-- Common Table Expressions (CTE), including a recursive CTE for category hierarchy traversal
-- Window functions (`RANK()`, `RANK() OVER (PARTITION BY ...)`)
-- Views (`vw_low_stock_alert`)
-- Stored procedures (`sp_place_order`)
-- Triggers (`trg_inventory_update`)
-- Events (`ev_cleanup_old_inventory_logs`)
-- Indexing and query optimization (`EXPLAIN`, `SHOW INDEX`)
-- Pattern matching (`LIKE`, `REGEXP`)
-- DCL / access control (scoped `warehouse_staff` database user)
-- Normalization review up to BCNF
-
-## Analytics
-
-Verified business analytics queries are organized under `analytics/`:
-
-- `sales-analysis.sql` — revenue by category, customer lifetime value, monthly revenue trend
-- `customer-analysis.sql` — customer segmentation via pattern matching
-- `product-analysis.sql` — top-selling products overall and per category, product name pattern matching
-- `inventory-analysis.sql` — low-stock alerts, inventory urgency ranking
-
-## Project Structure
-
-```text
-ecommerce-sql-data-platform/
-├── database/          # DDL, DML, constraints, and all SQL implementation files (01-16)
-├── analytics/          # Business-facing analytics queries
-├── docs/               # Requirements, architecture, normalization, data dictionary, ER diagram, use cases
-├── diagrams/
-├── screenshots/
-└── README.md
+```mermaid
+flowchart LR
+    subgraph OLTP["OLTP: normalized operational schema"]
+        C[Customer] --> O[Order]
+        O --> I[Order_Items]
+        P[Product] --> I
+        CAT[Category] --> P
+        P --> INV[Inventory]
+        W[Warehouse] --> INV
+        INV -. quantity changes .-> LOG[Inventory_Log]
+    end
+    OLTP -->|sample transformation scripts| DW
+    subgraph DW["OLAP: sales star schema"]
+        F[fact_sales]
+        D[dim_date] --> F
+        DP[dim_product] --> F
+        DC[dim_customer] --> F
+        DWarehouse[dim_warehouse] --> F
+    end
+    F --> A[Analytics queries]
 ```
 
-## How to Run
+The OLTP ER diagram and the schema details are in [`docs/er-diagram.md`](docs/er-diagram.md), [`docs/architecture.md`](docs/architecture.md), and [`docs/data-dictionary.md`](docs/data-dictionary.md).
 
-1. Ensure MySQL 8.x is installed and running.
-2. In MySQL Workbench, run the scripts in `database/` in numeric order (01 through 16) to build the schema, load sample data, and create all database objects.
-3. Run the queries in `analytics/` to reproduce the verified business analytics results.
+## OLTP and OLAP design decisions
 
-## Key Design Decisions
+- OLTP tables separate customers, orders, products, categories, and inventory to support keys, constraints, and transactional updates.
+- `Inventory` and `Order_Items` represent many-to-many relationships. `Inventory_Log` records quantity changes through a trigger.
+- OLAP uses a star schema: `fact_sales` stores line-level measures and foreign keys to four dimensions; product category is flattened into `dim_product` for simpler reporting.
+- Fact grain is one product line within an order, on a date, attributed to a warehouse. **Warehouse attribution is approximate:** order lines do not record the fulfilling warehouse, so the load script chooses a stocking warehouse. It is not fulfillment history.
+- The fact table keeps `Order_ID` for traceability but does not declare it as a foreign key to the OLTP schema.
 
-- **Star Schema over Snowflake Schema** for the OLAP layer — sufficient for this project's scale and reporting needs without unnecessary complexity. See `docs/architecture.md` for the full rationale.
-- **Correlated subquery for warehouse attribution** in `fact_sales`, since `Order_Items` does not store the fulfilling warehouse (see Known Limitations).
+## Requirements and setup
 
-## Known Limitations
+- MySQL 8.x (the scripts use MySQL-specific syntax, including `ENUM`, stored programs, triggers, and events).
+- A MySQL client with permission to create a database and its objects. The access-control example also needs privileges to create and grant a database user.
 
-- **Warehouse attribution in `fact_sales` is approximate, not exact fulfillment data.** The OLTP schema does not record which warehouse fulfilled a given order line, so a deterministic correlated subquery attributes a stocking warehouse per product. This should not be interpreted as verified fulfillment history.
+Create the schema and sample data in a disposable development database by running `database/01_database_setup.sql` and then scripts `02` through `16` in numeric order. Some scripts change the active database user or create scheduled events; inspect them before running against a shared server. Then run the desired queries under `analytics/`.
 
-## Future Improvements
+The warehouse script includes sample rows and a date-dimension generator example. These scripts demonstrate a project schema; they do not implement a continuously running ETL service.
 
-- Snowflake Schema normalization of the OLAP dimensions, if reporting requirements grow more complex.
-- Storing actual fulfillment warehouse at order time to remove the current attribution approximation.
-- Expanding `dim_date` and fact data beyond the current single-month sample dataset.
+## Directory structure
+
+```text
+.
+├── database/     # Numbered setup, schema, sample data and SQL feature examples
+├── analytics/    # Business-oriented reporting queries
+└── docs/         # Requirements, architecture, ER diagram, dictionary and use cases
+```
+
+## Error handling and security
+
+- Run scripts in a disposable database first. Review DDL, grants, stored routines, triggers, and scheduled events for your MySQL version and environment.
+- Sample customer details are fictional examples. Replace them before adapting the schema for a real deployment.
+- The sample access-control scripts are educational and do not constitute a complete production security model.
+- The stored procedure has no explicit exception handler/rollback block. Add and test transaction failure handling before using a similar routine for real orders.
+
+## Testing and evaluation
+
+No automated integration test suite is included. Validation should use a fresh MySQL 8 instance: execute the scripts in order, inspect table constraints and database objects, and run representative queries from `analytics/`. Check event scheduler and user-grant permissions separately.
+
+## Limitations and future work
+
+- No application layer, migration framework, repeatable ETL process, or continuous integration database test is included.
+- Sample warehouse attribution is approximate, and the sample dataset is small.
+- Add explicit rollback/error handling, actual order-line fulfillment warehouse data, and an idempotent ETL process with quality checks.
+
+## License
+
+No license file is present. All rights are reserved unless the repository owner adds a license.
